@@ -100,7 +100,7 @@ The whole anatomy costs one pass: every fetched page feeds stack detection, desi
 
 - Static analysis of public pages only. No JavaScript execution, no logins, no private APIs, no binary analysis.
 - Fingerprints are heuristic. `observed` means the pattern was directly seen; it still is not a guarantee. Evidence is always attached so you can check.
-- Crawling is deliberately polite and bounded: same host only, capped page count, capped stylesheet and body sizes, your user-agent is identifiable by default.
+- Crawling is deliberately polite and bounded: same host only, robots.txt Disallow rules respected (Allow overrides, longest prefix wins), capped page count, capped stylesheet and body sizes, your user-agent is identifiable by default.
 - Sites rendered entirely client-side will show thin routes; their JS bundle contents are out of scope.
 
 ## Contributing

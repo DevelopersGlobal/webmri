@@ -236,11 +236,11 @@ func decodeBody(resp *http.Response, limit int64) ([]byte, error) {
 
 // fetchSitemapURLs discovers sitemap locations from robots.txt and the
 // default /sitemap.xml, then returns page URLs (one level of index nesting).
-func fetchSitemapURLs(client *http.Client, base *url.URL, opt Options) []string {
+func fetchSitemapURLs(client *http.Client, base *url.URL, opt Options, robots []byte) []string {
 	root := &url.URL{Scheme: base.Scheme, Host: base.Host}
 	candidates := []string{root.String() + "/sitemap.xml"}
-	if _, data, _, err := get(client, root.String()+"/robots.txt", opt.UserAgent); err == nil {
-		for _, line := range strings.Split(string(data), "\n") {
+	if robots != nil {
+		for _, line := range strings.Split(string(robots), "\n") {
 			line = strings.TrimSpace(line)
 			if strings.HasPrefix(strings.ToLower(line), "sitemap:") {
 				loc := strings.TrimSpace(line[len("sitemap:"):])
@@ -387,9 +387,12 @@ func Scan(target string, opt Options) (*Report, error) {
 	}
 
 	seeds := []string{base.String()}
+	var rules *robotsRules
 	if !opt.NoCrawl {
-		for _, s := range fetchSitemapURLs(client, base, opt) {
-			if pageLike(s) {
+		robots := fetchRobots(client, base, opt)
+		rules = parseRobots(robots, opt.UserAgent)
+		for _, s := range fetchSitemapURLs(client, base, opt, robots) {
+			if pageLike(s) && rules.allowed(s) {
 				seeds = append(seeds, s)
 			}
 		}
@@ -419,7 +422,7 @@ func Scan(target string, opt Options) (*Report, error) {
 				continue
 			}
 			for _, link := range pd.htmlInfo.links {
-				if sameHost(base, link) && pageLike(link) && !visited[link] {
+				if sameHost(base, link) && pageLike(link) && rules.allowed(link) && !visited[link] {
 					visited[link] = true
 					queue = append(queue, link)
 				}
