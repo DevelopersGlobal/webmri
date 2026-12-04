@@ -32,6 +32,14 @@ type FeedInfo struct {
 	Via string `json:"via,omitempty"`
 }
 
+// RedirectHop is one redirect followed while fetching a page: the URL that
+// answered, its status code and the Location it pointed to.
+type RedirectHop struct {
+	URL      string `json:"url"`
+	Status   int    `json:"status"`
+	Location string `json:"location"`
+}
+
 // PageResult is the fetch outcome for one page.
 type PageResult struct {
 	URL              string `json:"url"`
@@ -50,7 +58,10 @@ type PageResult struct {
 	// SoftNotFound is an inferred note, set when a 2xx HTML page's title reads
 	// like an error page (a possible soft 404). It is a hint, never a claim.
 	SoftNotFound string `json:"soft_404,omitempty"`
-	Error        string `json:"error,omitempty"`
+	// Redirects lists the hops followed from the requested URL to URL, in
+	// order. It is empty when the page answered without redirecting.
+	Redirects []RedirectHop `json:"redirects,omitempty"`
+	Error     string        `json:"error,omitempty"`
 }
 
 // TokenCount is one design token and how often it appeared.

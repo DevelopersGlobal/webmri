@@ -125,6 +125,25 @@ func WriteMarkdown(rep *Report) string {
 		w("")
 	}
 
+	// Redirect chains: one row per hop, only for pages that were reached
+	// through a redirect, and no section at all when none were.
+	redirected := false
+	for _, p := range rep.Pages {
+		for _, h := range p.Redirects {
+			if !redirected {
+				w("## Redirects")
+				w("")
+				w("| page | redirected from | status | location |")
+				w("| --- | --- | ---: | --- |")
+				redirected = true
+			}
+			w("| %s | %s | %d | %s |", cell(p.URL), cell(h.URL), h.Status, cell(h.Location))
+		}
+	}
+	if redirected {
+		w("")
+	}
+
 	w("## Stack")
 	w("")
 	if len(rep.Stack) == 0 {

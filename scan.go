@@ -329,6 +329,7 @@ func fetchPage(client *http.Client, raw string, opt Options) pageData {
 	pd.body = data
 	finalURL := resp.Request.URL
 	pd.URL = finalURL.String()
+	pd.Redirects = redirectChain(resp)
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 && isHTML(resp.Header, data) {
 		info := parseHTML(data, finalURL, pd.URL)
 		pd.Title = info.title
@@ -344,6 +345,25 @@ func fetchPage(client *http.Client, raw string, opt Options) pageData {
 		pd.htmlInfo = info
 	}
 	return pd
+}
+
+// redirectChain returns the redirects the client followed to produce resp,
+// oldest first. Each hop is the response that redirected, so the first hop's
+// URL is the URL that was requested and the last hop's Location leads to
+// the page that was finally read.
+func redirectChain(resp *http.Response) []RedirectHop {
+	var hops []RedirectHop
+	for r := resp.Request.Response; r != nil; r = r.Request.Response {
+		hops = append(hops, RedirectHop{
+			URL:      r.Request.URL.String(),
+			Status:   r.StatusCode,
+			Location: r.Header.Get("Location"),
+		})
+	}
+	for i, j := 0, len(hops)-1; i < j; i, j = i+1, j-1 {
+		hops[i], hops[j] = hops[j], hops[i]
+	}
+	return hops
 }
 
 func isHTML(h http.Header, data []byte) bool {
