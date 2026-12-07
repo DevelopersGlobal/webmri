@@ -60,6 +60,9 @@ go build -o webmri .
 
 # Scan gently: wait at least 200ms between request starts
 ./webmri scan https://example.com --delay 200ms
+
+# Stop after 30s overall and report what was gathered so far
+./webmri scan https://example.com --max-time 30s
 ```
 
 Flags after the URL work too. `./webmri -h` lists everything.
