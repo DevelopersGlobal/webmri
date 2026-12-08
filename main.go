@@ -38,6 +38,7 @@ func run(args []string) int {
 		maxCSS      = flag.Int("css", 8, "maximum stylesheets to fetch for design tokens")
 		userAgent   = flag.String("ua", "", "User-Agent header for every request (default: "+defaultUA+")")
 		delay       = flag.Duration("delay", 0, "minimum pause between requests, e.g. 200ms (default: none)")
+		maxTime     = flag.Duration("max-time", 0, "overall scan time budget, e.g. 30s; returns a partial report when reached (default: none)")
 		showHelp    = flag.Bool("h", false, "show help")
 		showVersion = flag.Bool("version", false, "print version and exit")
 	)
@@ -75,10 +76,15 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, "webmri: -delay must not be negative")
 		return 1
 	}
+	if *maxTime < 0 {
+		fmt.Fprintln(os.Stderr, "webmri: -max-time must not be negative")
+		return 1
+	}
 
 	rep, err := Scan(rest[0], Options{
 		MaxPages: *pages, Concurrency: *conc, Timeout: *timeout,
 		NoCrawl: *noCrawl, MaxCSSFiles: *maxCSS, UserAgent: *userAgent, Delay: *delay,
+		MaxTime: *maxTime,
 	})
 	if err != nil {
 		var ue *usageError

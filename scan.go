@@ -34,6 +34,12 @@ type Options struct {
 	// Delay is the minimum spacing between the starts of consecutive HTTP
 	// requests, across all workers. Zero (the default) means no throttling.
 	Delay time.Duration
+	// MaxTime is the overall time budget for the scan. When it runs out, no
+	// new requests start, running ones are cancelled, and the pages fetched
+	// so far are reported with a note. Zero (the default) means no budget.
+	MaxTime time.Duration
+
+	budget *scanBudget
 }
 
 func (o Options) withDefaults() Options {
@@ -179,6 +185,9 @@ func newClient(opt Options) *http.Client {
 	if opt.Delay > 0 {
 		transport = &throttleTransport{base: transport, delay: opt.Delay}
 	}
+	if opt.budget != nil {
+		transport = &budgetTransport{base: transport, budget: opt.budget}
+	}
 	return &http.Client{
 		Timeout:   opt.Timeout,
 		Transport: transport,
@@ -295,6 +304,9 @@ type pageData struct {
 	headers  http.Header
 	body     []byte
 	htmlInfo *htmlInfo
+	// budgetCut marks a fetch that failed because -max-time ran out; such
+	// pages were not really fetched and are left out of the report.
+	budgetCut bool
 }
 
 // fetchAll fetches urls with bounded concurrency, preserving order.
@@ -321,6 +333,10 @@ func fetchPage(client *http.Client, raw string, opt Options) pageData {
 	pd.DurationMS = ms
 	if err != nil {
 		pd.Error = err.Error()
+		if opt.budget.spent() {
+			opt.budget.hit.Store(true)
+			pd.budgetCut = true
+		}
 		return pd
 	}
 	pd.Status = resp.StatusCode
@@ -392,6 +408,7 @@ func Scan(target string, opt Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	opt.budget = newScanBudget(start, opt.MaxTime)
 	client := newClient(opt)
 
 	rep := &Report{
@@ -428,6 +445,10 @@ func Scan(target string, opt Options) (*Report, error) {
 	var pages []pageData
 
 	for len(pages) < opt.MaxPages && len(queue) > 0 {
+		if opt.budget.spent() {
+			opt.budget.hit.Store(true)
+			break
+		}
 		var batch []string
 		for len(queue) > 0 && len(pages)+len(batch) < opt.MaxPages {
 			batch = append(batch, queue[0])
@@ -437,6 +458,9 @@ func Scan(target string, opt Options) (*Report, error) {
 			break
 		}
 		for _, pd := range fetchAll(client, batch, opt) {
+			if pd.budgetCut {
+				continue
+			}
 			pages = append(pages, pd)
 			if opt.NoCrawl || pd.htmlInfo == nil {
 				continue
@@ -465,6 +489,9 @@ func Scan(target string, opt Options) (*Report, error) {
 	rep.Feeds = collectFeeds(pages)
 	rep.APIs = detectAPISurface(pages, base)
 	rep.Design = extractDesign(client, pages, base, opt)
+	if note := opt.budget.note(len(pages)); note != "" {
+		rep.Notes = append(rep.Notes, note)
+	}
 	rep.WallMS = time.Since(start).Milliseconds()
 	return rep, nil
 }
