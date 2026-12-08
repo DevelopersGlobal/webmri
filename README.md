@@ -60,6 +60,11 @@ go build -o webmri .
 
 # Scan gently: wait at least 200ms between request starts
 ./webmri scan https://example.com --delay 200ms
+
+# Scan every URL in a file (one per line, # comments allowed) and write one
+# report per target into reports/ (and JSON into json/). A failing URL is
+# logged and skipped; the exit code is 1 if any target failed.
+./webmri scan --input urls.txt --out reports --json json
 ```
 
 Flags after the URL work too. `./webmri -h` lists everything.
