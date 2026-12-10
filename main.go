@@ -18,6 +18,7 @@ every claim.
 
 Usage:
   webmri [scan] <url> [flags]
+  webmri diff <old.json> <new.json>
   webmri -version
 
 Flags:
@@ -28,6 +29,11 @@ Flags:
 func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
+	// diff reads two saved reports and needs none of the scan flags, which
+	// are registered once per process below.
+	if len(args) > 0 && args[0] == "diff" {
+		return runDiff(args[1:], os.Stdout, os.Stderr)
+	}
 	var (
 		pages       = flag.Int("pages", 25, "maximum same-host pages to scan (1-500)")
 		conc        = flag.Int("concurrency", 8, "parallel fetches")
