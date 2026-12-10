@@ -63,6 +63,9 @@ go build -o webmri .
 
 # Stop after 30s overall and report what was gathered so far
 ./webmri scan https://example.com --max-time 30s
+
+# Compare two saved JSON reports offline: what was added (+), removed (-) or changed (~)
+./webmri diff before.json after.json
 ```
 
 Flags after the URL work too. `./webmri -h` lists everything.
