@@ -18,6 +18,7 @@ every claim.
 
 Usage:
   webmri [scan] <url> [flags]
+  webmri [scan] -input urls.txt [-out dir] [-json dir] [flags]
   webmri diff <old.json> <new.json>
   webmri -version
 
@@ -45,6 +46,7 @@ func run(args []string) int {
 		userAgent   = flag.String("ua", "", "User-Agent header for every request (default: "+defaultUA+")")
 		delay       = flag.Duration("delay", 0, "minimum pause between requests, e.g. 200ms (default: none)")
 		maxTime     = flag.Duration("max-time", 0, "overall scan time budget, e.g. 30s; returns a partial report when reached (default: none)")
+		input       = flag.String("input", "", "scan every URL in this file (one per line, # comments); -out and -json then name directories for per-target reports")
 		showHelp    = flag.Bool("h", false, "show help")
 		showVersion = flag.Bool("version", false, "print version and exit")
 	)
@@ -73,7 +75,11 @@ func run(args []string) int {
 		fmt.Printf("webmri %s\n", version)
 		return 0
 	}
-	if len(rest) != 1 {
+	if *input != "" && len(rest) != 0 {
+		fmt.Fprintln(os.Stderr, "webmri: give either a URL or -input, not both")
+		return 1
+	}
+	if *input == "" && len(rest) != 1 {
 		usage()
 		return 1
 	}
@@ -87,11 +93,29 @@ func run(args []string) int {
 		return 1
 	}
 
-	rep, err := Scan(rest[0], Options{
+	opt := Options{
 		MaxPages: *pages, Concurrency: *conc, Timeout: *timeout,
 		NoCrawl: *noCrawl, MaxCSSFiles: *maxCSS, UserAgent: *userAgent, Delay: *delay,
 		MaxTime: *maxTime,
-	})
+	}
+	if *input != "" {
+		mdDir := *outMD
+		if mdDir == "" {
+			mdDir = "."
+		}
+		ok, failed, err := scanList(*input, mdDir, *outJSON, opt, os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "webmri:", err)
+			return 1
+		}
+		fmt.Fprintf(os.Stderr, "webmri: %d of %d targets scanned, %d failed\n", ok, ok+failed, failed)
+		if failed > 0 {
+			return 1
+		}
+		return 0
+	}
+
+	rep, err := Scan(rest[0], opt)
 	if err != nil {
 		var ue *usageError
 		if errors.As(err, &ue) {
